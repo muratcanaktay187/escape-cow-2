@@ -1,0 +1,144 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Cow Escape 🐄</title>
+<style>
+body{margin:0;background:#222;display:flex;justify-content:center;align-items:center;height:100vh;}
+canvas{background:#111;border:2px solid white;}
+#menu,#endScreen{position:absolute;top:0;left:0;right:0;bottom:0;display:flex;flex-direction:column;justify-content:center;align-items:center;background:rgba(0,0,0,0.85);color:white;font-family:sans-serif;}
+button{padding:12px 24px;margin-top:20px;font-size:18px;border:none;border-radius:8px;cursor:pointer;background:#4CAF50;color:white;font-weight:bold;}
+button:hover{background:#45a049;}
+</style>
+</head>
+<body>
+
+<div id="menu">
+<h1>🐄 Cow Escape</h1>
+<p>Avoid the blocks and grab the trophy!</p>
+<button onclick="startGame()">🎮 Start</button>
+</div>
+
+<canvas id="gameCanvas" width="400" height="600"></canvas>
+
+<div id="endScreen" style="display:none;">
+<p id="endText"></p>
+<button id="endBtn"></button>
+</div>
+
+<script>
+const canvas=document.getElementById("gameCanvas");
+const ctx=canvas.getContext("2d");
+const menu=document.getElementById("menu");
+const endScreen=document.getElementById("endScreen");
+const endText=document.getElementById("endText");
+const endBtn=document.getElementById("endBtn");
+
+// Sesler
+const bgMusic = new Audio('background.mp3');
+bgMusic.loop = true;
+const winSound = new Audio('win.mp3');
+const loseSound = new Audio('lose.mp3');
+
+let player, obstacles, score, gameOver, win, trophy;
+let blockSpeed=2, spawnTimer=0, totalFrames=0, maxGameFrames=1200;
+
+function resetGame(){
+  player={x:canvas.width/2-20,y:canvas.height-60,size:40,speed:6};
+  obstacles=[]; score=0; gameOver=false; win=false; trophy=null;
+  blockSpeed=2; spawnTimer=0; totalFrames=0;
+  spawnNextBlock();
+}
+
+function startGame(){
+  menu.style.display="none";
+  canvas.style.display="block";
+  resetGame();
+  bgMusic.currentTime=0;
+  bgMusic.play().catch(e=>console.log("Autoplay blocked"));
+  requestAnimationFrame(gameLoop);
+}
+
+const keys={};
+window.addEventListener("keydown", e=> keys[e.key]=true);
+window.addEventListener("keyup", e=> keys[e.key]=false);
+
+const obstacleTypes=[{color:"red",size:40},{color:"yellow",size:50},{color:"blue",size:30}];
+
+function spawnNextBlock(){
+  if(totalFrames<maxGameFrames-60){
+    const type=obstacleTypes[Math.floor(Math.random()*obstacleTypes.length)];
+    let x=Math.random()*(canvas.width-type.size);
+    obstacles.push({x:x,y:-type.size,color:type.color,size:type.size,speed:blockSpeed});
+  }
+}
+
+function updateObstacles(){
+  obstacles.forEach(o=>o.y+=o.speed);
+  obstacles=obstacles.filter(o=>o.y<canvas.height);
+
+  spawnTimer++;
+  if(spawnTimer>30 && totalFrames<maxGameFrames-60){ spawnNextBlock(); spawnTimer=0; }
+
+  if(obstacles.length===0 && !trophy && totalFrames>=maxGameFrames-60){
+    trophy={x:canvas.width/2-20,y:-40,size:40,speed:1.5};
+  }
+}
+
+function drawObstacles(){ obstacles.forEach(o=>{ctx.fillStyle=o.color;ctx.fillRect(o.x,o.y,o.size,o.size);}); }
+function drawPlayer(){ ctx.font="32px Arial"; ctx.fillText("🐄",player.x,player.y+30); }
+function drawTrophy(){ if(trophy){ trophy.y+=trophy.speed; ctx.font="32px Arial"; ctx.fillText("🏆",trophy.x,trophy.y+32);} }
+function drawScore(){ ctx.fillStyle="white"; ctx.font="20px Arial"; ctx.fillText("Score: "+score,10,25); }
+
+function showEndScreen(text,btnText,btnAction){
+  endText.innerText=text;
+  endBtn.innerText=btnText;
+  endBtn.onclick=btnAction;
+  endScreen.style.display="flex";
+}
+
+function checkCollision(){
+  obstacles.forEach(o=>{
+    if(player.x<o.x+o.size && player.x+player.size>o.x && player.y<o.y+o.size && player.y+player.size>o.y){
+      gameOver=true;
+      bgMusic.pause();
+      loseSound.play();
+      showEndScreen("💀 Game Over!","↻ Play Again",()=>{endScreen.style.display="none"; resetGame(); bgMusic.currentTime=0; bgMusic.play(); requestAnimationFrame(gameLoop);});
+    }
+  });
+  if(trophy && player.x<trophy.x+trophy.size && player.x+player.size>trophy.x && player.y<trophy.y+trophy.size && player.y+player.size>trophy.y){
+    win=true;
+    bgMusic.pause();
+    winSound.play();
+    showEndScreen("🏆 Congratulations, you are a Lamoolist!","🛑 Close Game",()=>{window.close();});
+  }
+}
+
+function gameLoop(){
+  if(gameOver || win) return;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  totalFrames++;
+  if(totalFrames>=maxGameFrames && !trophy){ trophy={x:canvas.width/2-20,y:-40,size:40,speed:1.5}; }
+
+  if(keys["ArrowLeft"] && player.x>0) player.x-=player.speed;
+  if(keys["ArrowRight"] && player.x+player.size<canvas.width) player.x+=player.speed;
+
+  drawPlayer();
+  updateObstacles();
+  drawObstacles();
+  drawTrophy();
+  checkCollision();
+
+  score++;
+  drawScore();
+
+  requestAnimationFrame(gameLoop);
+}
+</script>
+</body>
+</html>
+
+
+
+
+
